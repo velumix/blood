@@ -591,12 +591,17 @@ test "--tracked prints records relative to --base-directory's base, not to the c
         let root: str = provide { std.sys.SystemEnv } { fresh("b2_bfd_tracked_base")? }
         defer { let _ = try std.sys.Fs.remove_tree(root) }
         trk_seed(root.clone())?
+        let s: str = if std.os.windows() { "\\" } else { "/" }
         // The base is the repository itself, and PATH names a directory inside it: the index is
-        // read under the base and the record prints the way the walk prints it, `sub/b.rs`.
+        // read under the base and the record prints the way the walk prints it (`sub/b.rs` or `sub\b.rs`).
         std.sys.Stdio.Capture.clear_stdout()
         assert exec_words(["-C", root.clone(), "--tracked", "-H", "", "sub"]) == 0u8
         let shown: Vec<str> = trk_lines(std.sys.Stdio.Capture.stdout_text()?)
-        assert same(shown, ["sub/b.rs", "sub/deep/c.txt"])
+        assert same(shown, ["sub${s}b.rs", "sub${s}deep${s}c.txt"])
+        std.sys.Stdio.Capture.clear_stdout()
+        assert exec_words(["-C", root.clone(), "--tracked", "-H", "-p", "sub"]) == 0u8
+        let from_base: Vec<str> = trk_lines(std.sys.Stdio.Capture.stdout_text()?)
+        assert same(from_base, ["sub${s}b.rs", "sub${s}deep${s}c.txt"])
     }
 }
 
@@ -606,6 +611,7 @@ test "--tracked under --base-directory keeps ./ on dash-prefixed paths and desce
     } {
         let root: str = provide { std.sys.SystemEnv } { fresh("bfd_tracked_dash")? }
         defer { let _ = try std.sys.Fs.remove_tree(root) }
+        let s: str = if std.os.windows() { "\\" } else { "/" }
         let _ = trk_ok(root, ["init", "-q"])?
         trk_write(root, "-n", "")?
         trk_write(root, "-rf/a", "")?
@@ -613,9 +619,9 @@ test "--tracked under --base-directory keeps ./ on dash-prefixed paths and desce
         trk_write(root, "ok/-x", "")?
         let _ = trk_ok(root, ["add", "-A"])?
         let (rc, out, _) = cli_test_capture(["-C", root.clone(), "--tracked", "-c", "never", ""])
-        assert rc == 0u8 && same(trk_lines(out.to_str()?), ["./-n", "./-rf/a", "./-rf/sub/b", "ok/-x"])
+        assert rc == 0u8 && same(trk_lines(out.to_str()?), ["./-n", "./-rf${s}a", "./-rf${s}sub${s}b", "ok${s}-x"])
         let (rce, oute, _) = cli_test_capture(["-C", root.clone(), "--tracked", "-c", "never", "--", "", "-rf"])
-        assert rce == 0u8 && same(trk_lines(oute.to_str()?), ["-rf/a", "-rf/sub/b"])
+        assert rce == 0u8 && same(trk_lines(oute.to_str()?), ["-rf${s}a", "-rf${s}sub${s}b"])
     }
 }
 

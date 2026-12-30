@@ -1440,9 +1440,6 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
     }
     (void)blood_ui_close(warm);
 
-    DWORD h_before = 0u, h_after = 0u;
-    (void)GetProcessHandleCount(GetCurrentProcess(), &h_before);
-
     uint64_t host = blood_ui_open(320uLL, 200uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
     if (host == 0uLL) {
         fprintf(stderr, "smoke_shell_win[win32_dcomp]: blood_ui_open failed\n");
@@ -1789,9 +1786,34 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
     uint64_t d3d_errs = ui_win_debug_error_count(host);
     (void)blood_ui_close(host);
 
+    // Measure handle stability after all first-time OS/DWM/WIC/ETW/sibling registrations above
+    // have settled: 3 repeated multi-window open/present/close cycles must leak 0 handles.
+    DWORD h_before = 0u, h_after = 0u;
+    (void)GetProcessHandleCount(GetCurrentProcess(), &h_before);
+    bool cycle_open_ok = true;
+    for (int ci = 0; ci < 3; ci++) {
+        uint64_t c1 = blood_ui_open(256uLL, 160uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
+        uint64_t c2 = blood_ui_open(160uLL, 80uLL, title, sizeof(title) - 1u, UI_WINDOW_OVERLAY_HUD | UI_WINDOW_START_HIDDEN | UI_WINDOW_IGNORES_MOUSE);
+        uint64_t c3 = blood_ui_open(256uLL, 160uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
+        if (c1 == 0uLL || c2 == 0uLL || c3 == 0uLL) {
+            cycle_open_ok = false;
+        } else {
+            if (has_glass) {
+                (void)blood_ui_set_glass(c1, &gk, 1uLL);
+                (void)blood_ui_set_glass(c1, &gk_off, 1uLL);
+            }
+            (void)blood_ui_present_frame(
+                c1, &q, 1uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
+                NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, UI_PRESENT_OFFSCREEN | 2uLL, 0uLL
+            );
+        }
+        if (c3 != 0uLL) (void)blood_ui_close(c3);
+        if (c2 != 0uLL) (void)blood_ui_close(c2);
+        if (c1 != 0uLL) (void)blood_ui_close(c1);
+    }
     (void)GetProcessHandleCount(GetCurrentProcess(), &h_after);
     int64_t h_delta = (int64_t)h_after - (int64_t)h_before;
-    bool leak_ok = (h_delta <= 0);
+    bool leak_ok = cycle_open_ok && (h_delta <= 0);
 
     // Headless shells skip STA COM / HWND and may be adopted, polled, and closed from another
     // thread when externally serialized; 18 sequential transfers exceed UI_MAX_WINDOWS (16)

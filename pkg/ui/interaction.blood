@@ -45,6 +45,7 @@ pub fn KeyChord.from_key_in(key: ui.KeyIn, mods: ui.Mods) -> Option<ui.KeyChord>
         ui.KeyIn.End => ui.tokens.KEY_END
         ui.KeyIn.PageUp => ui.tokens.KEY_PAGE_UP
         ui.KeyIn.PageDown => ui.tokens.KEY_PAGE_DOWN
+        ui.KeyIn.PrintScreen => ui.tokens.KEY_PRINT_SCREEN
         ui.KeyIn.Escape => ui.tokens.KEY_ESCAPE
         ui.KeyIn.F { n } => {
             if n < 1u8 || n > KEY_FN_MAX { return .None }

@@ -4,7 +4,7 @@
 /// Key and modifier codes, equal to `pkg/terminal`'s.
 /// Covers [[KEY_TAB]], [[KEY_ENTER]], [[KEY_ESCAPE]], [[KEY_BACKSPACE]], [[KEY_INSERT]],
 /// [[KEY_DELETE]], [[KEY_LEFT]], [[KEY_RIGHT]], [[KEY_UP]], [[KEY_DOWN]], [[KEY_PAGE_UP]],
-/// [[KEY_PAGE_DOWN]], [[KEY_HOME]], [[KEY_END]], [[KEY_MENU]], [[KEY_F1]], [[KEY_KP_BEGIN]],
+/// [[KEY_PAGE_DOWN]], [[KEY_HOME]], [[KEY_END]], [[KEY_PRINT_SCREEN]], [[KEY_MENU]], [[KEY_F1]], [[KEY_KP_BEGIN]],
 /// [[MOD_SHIFT]], [[MOD_ALT]], [[MOD_CTRL]], [[MOD_SUPER]], [[MOD_HYPER]], [[MOD_META]],
 /// [[MOD_CAPS_LOCK]], [[MOD_NUM_LOCK]].
 namespace ui.tokens
@@ -24,6 +24,8 @@ pub const KEY_PAGE_UP: u32 = 57354
 pub const KEY_PAGE_DOWN: u32 = 57355
 pub const KEY_HOME: u32 = 57356
 pub const KEY_END: u32 = 57357
+/// Kitty keyboard protocol key code for Print Screen.
+pub const KEY_PRINT_SCREEN: u32 = 57361
 /// Kitty keyboard protocol key code for Menu.
 pub const KEY_MENU: u32 = 57363
 /// F1; F2..F35 follow in order.

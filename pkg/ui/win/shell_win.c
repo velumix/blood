@@ -612,6 +612,7 @@ typedef struct WinShell {
     uint32_t          last_mods;
     uint16_t          pending_high_surrogate;
     uint16_t          consumed_keys; // Bitmask of win_consumable_key_bit() for suppressed initial presses.
+    bool              print_screen_down; // True when WM_KEYDOWN/WM_SYSKEYDOWN already emitted Print Screen.
     int32_t           pending_char_key;
     int32_t           pending_char_sc;
     char              title[UI_WIN_TITLE_CAP];
@@ -1076,9 +1077,10 @@ int32_t ui_win_vk_to_key(uint32_t vk) {
         case VK_DELETE: return UI_KEY_DELETE;
         case VK_HOME:   return UI_KEY_HOME;
         case VK_END:    return UI_KEY_END;
-        case VK_PRIOR:  return UI_KEY_PAGE_UP;
-        case VK_NEXT:   return UI_KEY_PAGE_DOWN;
-        default:        return 0;
+        case VK_PRIOR:    return UI_KEY_PAGE_UP;
+        case VK_NEXT:     return UI_KEY_PAGE_DOWN;
+        case VK_SNAPSHOT: return UI_KEY_PRINT_SCREEN;
+        default:          return 0;
     }
 }
 
@@ -2385,6 +2387,7 @@ static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
             uint64_t ts = mono_ns();
             s->pending_high_surrogate = 0u;
             s->consumed_keys = 0u;
+            s->print_screen_down = false;
             win_clear_pending_char(s);
             maybe_push_mods(s, 0u, ts);
             if (s->focused) {
@@ -2574,6 +2577,7 @@ static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
             }
             int32_t named = ui_win_vk_to_key(vk);
             if (named != 0) {
+                if (named == UI_KEY_PRINT_SCREEN) s->print_screen_down = true;
                 win_clear_pending_char(s);
                 (void)push_event_shell(s, (HostEvent){
                     .kind = EV_KEY,
@@ -2625,6 +2629,21 @@ static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
             }
             int32_t key = ui_win_vk_to_key(vk);
             if (key == 0) key = win_vk_base_scalar(vk);
+            if (key == UI_KEY_PRINT_SCREEN) {
+                // Windows suppresses WM_KEYDOWN for VK_SNAPSHOT and delivers only WM_KEYUP /
+                // WM_SYSKEYUP; synthesize EV_KEY on release when no preceding keydown arrived.
+                if (!s->print_screen_down) {
+                    win_clear_pending_char(s);
+                    (void)push_event_shell(s, (HostEvent){
+                        .kind = EV_KEY,
+                        .mods = mods,
+                        .a = key,
+                        .b = sc,
+                        .t_ns = ts,
+                    });
+                }
+                s->print_screen_down = false;
+            }
             if (key != 0) {
                 (void)push_event_shell(s, (HostEvent){
                     .kind = UI_EV_KEY_UP,
@@ -4037,6 +4056,7 @@ uint64_t blood_ui_adopt(uint64_t host) {
     HWND adopt_hwnd = s->headless ? NULL : s->hwnd;
     s->pending_high_surrogate = 0u;
     s->consumed_keys = 0u;
+    s->print_screen_down = false;
     win_clear_pending_char(s);
     s->last_mods = 0u;
     s->ime_cursor = (UiImeCursor){ 0 };

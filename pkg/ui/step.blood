@@ -44,6 +44,7 @@ pub enum KeyIn {
     End
     PageUp
     PageDown
+    PrintScreen
     Left
     Right
     Up
@@ -4291,7 +4292,7 @@ priv fn plain_field_key(key: ui.KeyIn, mods: ui.Mods) -> bool {
         .Char { ch } => !ui.is_function_key_scalar(ch)
         .Up | .Down => std.os.macos()
         .Tab | .Enter | .Escape | .Backspace | .Insert | .Delete
-            | .Home | .End | .PageUp | .PageDown | .Left | .Right
+            | .Home | .End | .PageUp | .PageDown | .PrintScreen | .Left | .Right
             | .F | .Hotkey => false
     }
 }

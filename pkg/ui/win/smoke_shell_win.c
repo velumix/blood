@@ -573,6 +573,7 @@ static bool test_keys_and_surrogates(void) {
               && (ui_win_vk_to_key(VK_END) == UI_KEY_END)
               && (ui_win_vk_to_key(VK_PRIOR) == UI_KEY_PAGE_UP)
               && (ui_win_vk_to_key(VK_NEXT) == UI_KEY_PAGE_DOWN)
+              && (ui_win_vk_to_key(VK_SNAPSHOT) == UI_KEY_PRINT_SCREEN)
               && (ui_win_vk_to_key(VK_F1) == UI_KEY_F1)
               && (ui_win_vk_to_key(VK_F2) == UI_KEY_F2)
               && (ui_win_vk_to_key(VK_F3) == UI_KEY_F3)
@@ -1407,6 +1408,25 @@ static bool test_live_key_parity(void) {
         && (km_after_alt_f == 0 && km_after_alt_shift_sp == 0 && km_after_win_alt_sp == 0 && km_after_bare_alt_sp == 1)
         && (g_kp_sc_close_count == 2);
 
+    // Print Screen: Win32 suppresses WM_KEYDOWN and sends only WM_KEYUP, which must synthesize
+    // EV_KEY before UI_EV_KEY_UP; a paired WM_KEYDOWN + WM_KEYUP must emit EV_KEY once, not twice.
+    (void)SendMessageW(khw, WM_KEYUP, (WPARAM)VK_SNAPSHOT, (LPARAM)(uintptr_t)(0xC0000001u | (0x137u << 16)));
+    (void)SendMessageW(khw, WM_KEYDOWN, (WPARAM)VK_SNAPSHOT, (LPARAM)(uintptr_t)((0x137u << 16) | 1u));
+    (void)SendMessageW(khw, WM_KEYUP, (WPARAM)VK_SNAPSHOT, (LPARAM)(uintptr_t)(0xC0000001u | (0x137u << 16)));
+    n = blood_ui_poll(kh, 0uLL, evs, 32uLL);
+    uint64_t psn = 0uLL;
+    HostEvent pseq[8];
+    for (uint64_t i = 0uLL; i < n && psn < 8uLL; i++) {
+        if (evs[i].kind == UI_INBOX_EV_KEY || evs[i].kind == UI_EV_KEY_UP) {
+            pseq[psn++] = evs[i];
+        }
+    }
+    bool print_screen_ok = (psn == 4uLL)
+        && (pseq[0].kind == UI_INBOX_EV_KEY && pseq[0].a == UI_KEY_PRINT_SCREEN)
+        && (pseq[1].kind == UI_EV_KEY_UP && pseq[1].a == UI_KEY_PRINT_SCREEN)
+        && (pseq[2].kind == UI_INBOX_EV_KEY && pseq[2].a == UI_KEY_PRINT_SCREEN)
+        && (pseq[3].kind == UI_EV_KEY_UP && pseq[3].a == UI_KEY_PRINT_SCREEN);
+
     if (g_kp_prev_wndproc) {
         (void)SetWindowLongPtrW(khw, GWLP_WNDPROC, (LONG_PTR)g_kp_prev_wndproc);
         g_kp_prev_wndproc = NULL;
@@ -1414,10 +1434,10 @@ static bool test_live_key_parity(void) {
     if (had_kbd) (void)SetKeyboardState(saved_kbd);
     (void)blood_ui_close(kh);
 
-    bool ok = rollover_ok && f11_shift_ok && alt_ok;
+    bool ok = rollover_ok && f11_shift_ok && alt_ok && print_screen_ok;
     if (!ok) {
-        fprintf(stderr, "smoke_shell_win[key_parity]: rollover=%d f11_shift=%d alt=%d (sn=%llu km=%d/%d/%d/%d close=%d)\n",
-                rollover_ok, f11_shift_ok, alt_ok, (unsigned long long)sn,
+        fprintf(stderr, "smoke_shell_win[key_parity]: rollover=%d f11_shift=%d alt=%d print_screen=%d (sn=%llu psn=%llu km=%d/%d/%d/%d close=%d)\n",
+                rollover_ok, f11_shift_ok, alt_ok, print_screen_ok, (unsigned long long)sn, (unsigned long long)psn,
                 km_after_alt_f, km_after_alt_shift_sp, km_after_win_alt_sp, km_after_bare_alt_sp, g_kp_sc_close_count);
     }
     return ok;

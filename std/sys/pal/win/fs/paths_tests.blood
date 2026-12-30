@@ -164,6 +164,20 @@ test "win_join_wide_rel preserves trailing directory suffixes and anchors root-r
     assert join_wide_rel_utf8("\\a\\b", "/foo")? == "\\foo"
 }
 
+test "win_join_wide_rel preserves literal forward slashes in strict \\\\?\\ verbatim bases" {
+    assert join_wide_rel_utf8("\\\\?\\C:\\dir/sub", "file.txt")? == "\\\\?\\C:\\dir/sub\\file.txt"
+    assert join_wide_rel_utf8("\\\\?\\C:\\dir/sub", "a/./c.txt")? == "\\\\?\\C:\\dir/sub\\a\\c.txt"
+    assert join_wide_rel_utf8("\\\\?\\C:\\dir/sub", "")? == "\\\\?\\C:\\dir/sub"
+    assert join_wide_rel_utf8("\\\\?\\C:\\dir/sub\\", "file.txt")? == "\\\\?\\C:\\dir/sub\\file.txt"
+    assert join_wide_rel_utf8("\\\\?\\UNC\\srv\\share\\a/b", "c/d")? == "\\\\?\\UNC\\srv\\share\\a/b\\c\\d"
+    assert join_wide_rel_utf8("\\\\?\\Volume{11111111-2222-3333-4444-555555555555}\\a/b", "c")?
+        == "\\\\?\\Volume{11111111-2222-3333-4444-555555555555}\\a/b\\c"
+    // Non-verbatim bases still normalize `/` to `\`.
+    assert join_wide_rel_utf8("C:/dir/sub", "file.txt")? == "C:\\dir\\sub\\file.txt"
+    assert join_wide_rel_utf8("\\\\.\\C:/dir/sub", "file.txt")? == "\\\\.\\C:\\dir\\sub\\file.txt"
+    assert join_wide_rel_utf8("//?/C:/dir/sub", "file.txt")? == "\\\\?\\C:\\dir\\sub\\file.txt"
+}
+
 test "win_classify_rel_base distinguishes base, drive-relative, and standalone paths" {
     for (rel, want) in [
         ("D:foo.txt", "D:foo.txt"),

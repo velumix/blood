@@ -250,11 +250,15 @@ priv fn win_wide_pop_component(mut out: Vec<u16>, root_len: u64) {
 priv fn win_join_wide_rel(base_units: [u16], rel: str) -> Vec<u16> {
     let rel_w: Vec<u16> = std.sys.utf8_to_utf16_nul(rel)
     let rel_len = if rel_w.len() > 0 { rel_w.len() - 1 } else { 0 }
-    let out: Vec<u16> = Vec.with_capacity<u16>(base_units.len + rel_len + 4u64)
-    for i in 0u64..base_units.len {
+    let base_len: u64 = 0u64
+    while base_len < base_units.len() && base_units[base_len] != 0u16 {
+        base_len += 1u64
+    }
+    let verbatim_base: bool = win_rename_is_strict_verbatim(base_units, base_len)
+    let out: Vec<u16> = Vec.with_capacity<u16>(base_len + rel_len + 4u64)
+    for i in 0u64..base_len {
         let u: u16 = base_units[i]
-        if u == 0u16 { break }
-        out.push(if u == 47u16 { 92u16 } else { u })
+        out.push(if !verbatim_base && u == 47u16 { 92u16 } else { u })
     }
     let root_len: u64 = win_wide_slice_root_len(out.view_of(), out.len())
     if rel_len >= 1u64 && win_u16_is_sep(rel_w[0]) {

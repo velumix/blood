@@ -784,7 +784,10 @@ priv fn extension_bounds_win(b: [u8]) -> std.Option<(u64, u64)> {
 priv fn is_abs_bytes(b: [u8], flavor: PathFlavor) -> bool {
     match flavor {
         PathFlavor.Posix => b.len > 0u64 && b[0u64] == 47u8,
-        PathFlavor.Windows => parse_win_prefix_fast(b).has_root,
+        PathFlavor.Windows => {
+            let wp: WinPrefix = parse_win_prefix_fast(b)
+            wp.has_root && win_prefix_is_complete(b, wp)
+        },
     }
 }
 
@@ -804,8 +807,11 @@ priv fn is_root_bytes(b: [u8], flavor: PathFlavor) -> bool {
 }
 
 /// Whether `p` is an absolute/rooted path under `flavor`. On Windows, drive-absolute (`C:\...`,
-/// `C:/...`), UNC (`\\server\share`, `//server/share`), verbatim (`\\?\...`), device (`\\.\...`),
-/// and rooted (`\...`, `/...`) paths are true; drive-relative (`C:foo`) and relative paths are false.
+/// `C:/...`), complete UNC (`\\server\share`, `//server/share`), verbatim (`\\?\C:\...`,
+/// `\\?\UNC\server\share`, `\\?\Volume{...}`), device (`\\.\COM1`, `\\.\UNC\server\share`),
+/// and rooted (`\...`, `/...`) paths are true; drive-relative (`C:foo`), relative, and incomplete
+/// UNC, verbatim, or device prefixes (`\\server`, `\\?\`, `\\?\C:`, `\\?\UNC\server`, `\\.\`)
+/// are false.
 @inline
 @budget(max_heap_allocs: 0)
 pub fn is_abs_in(flavor: PathFlavor, p: str) -> bool {

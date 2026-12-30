@@ -41,8 +41,8 @@ pub struct std.sys.StatLayout {
     gid_shift: u64,
     flags_at: u64,
     flags_shift: u64,
-    /// The word index where `st_birthtim` starts, or `None` on a kernel whose `struct stat` states no
-    /// birth time (Linux, Windows, WASM), where [[std.sys.stat_birth]] answers `None`.
+    /// The word index where `st_birthtim` starts (macOS and Windows), or `None` on a kernel whose
+    /// `struct stat` states no birth time (Linux, WASM), where [[std.sys.stat_birth]] answers `None`.
     birth_at: Option<u64>,
 }
 
@@ -57,10 +57,9 @@ pub fn std.sys.stat_layout() -> std.sys.StatLayout {
         return std.sys.wasi_stat_layout()
     }
     // Windows packs `CStat` at Darwin's offsets (`win_pack_cstat`), except words 15..17 hold its
-    // 32-bit link count, volume serial and high file-ID half. Only macOS fills
-    // `st_birthtimespec` (byte 80, word 10). A `.None` here keeps [[std.sys.stat_birth]] from
-    // reading zeroed words as a real `(0, 0)`.
-    let birth_at: Option<u64> = if std.os.macos() {
+    // 32-bit link count, volume serial and high file-ID half. Both macOS (`st_birthtimespec`) and
+    // Windows (NTFS `ftCreationTime`) populate word 10 (`birth_at`).
+    let birth_at: Option<u64> = if std.os.macos() || std.os.windows() {
         Option.Some(10u64)
     } else {
         Option.None
@@ -260,9 +259,9 @@ pub fn std.sys.stat_birth_of(st: std.sys.CStat, n: std.sys.StatLayout) -> Option
     }
 }
 
-/// The `st_birthtim` of `st` (Darwin's `st_birthtimespec`, byte 80): when the entry itself was
-/// created, which a later write or a rename leaves alone. `None` where the kernel states no birth
-/// time (Linux, Windows, WASM).
+/// The `st_birthtim` of `st` (Darwin's `st_birthtimespec` and Windows's `ftCreationTime`, byte 80):
+/// when the entry itself was created, which a later write or a rename leaves alone. `None` where
+/// the kernel states no birth time (Linux, WASM).
 pub fn std.sys.stat_birth(st: std.sys.CStat) -> Option<std.os.Timespec> {
     std.sys.stat_birth_of(st, std.sys.stat_layout())
 }

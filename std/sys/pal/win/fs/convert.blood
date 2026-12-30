@@ -181,6 +181,8 @@ pub fn std.sys.win_pack_cstat(
     mtime_nsec: i64,
     ctime_sec: i64,
     ctime_nsec: i64,
+    btime_sec: i64,
+    btime_nsec: i64,
 ) {
     let n: std.sys.StatLayout = std.sys.stat_layout()
     for i in 0u64..18u64 {
@@ -203,6 +205,10 @@ pub fn std.sys.win_pack_cstat(
     st.words[n.mtime_at + 1u64] = mtime_nsec
     st.words[n.ctime_at] = ctime_sec
     st.words[n.ctime_at + 1u64] = ctime_nsec
+    if n.birth_at is .Some(birth_at) {
+        st.words[birth_at] = btime_sec
+        st.words[birth_at + 1u64] = btime_nsec
+    }
 }
 
 /// Shared Win32 metadata-to-`CStat` mapping for `win_fill_cstat_from_{info,attrs,find}`.
@@ -221,6 +227,8 @@ priv fn win_fill_cstat_fields(
     write_hi: u32,
     ctime_lo: u32,
     ctime_hi: u32,
+    btime_lo: u32,
+    btime_hi: u32,
 ) {
     let mode: u16 = std.sys.win_attrs_to_mode(attrs, reparse_tag)
     let size: u64 = if (attrs & WIN_ATTR_DIRECTORY) != 0u32 {
@@ -232,7 +240,11 @@ priv fn win_fill_cstat_fields(
     let (asec, ansec): (i64, i64) = std.sys.win_filetime_to_timespec(access_lo, access_hi)
     let (msec, mnsec): (i64, i64) = std.sys.win_filetime_to_timespec(write_lo, write_hi)
     let (csec, cnsec): (i64, i64) = std.sys.win_filetime_to_timespec(ctime_lo, ctime_hi)
-    std.sys.win_pack_cstat(mut st, identity, mode, nlink, size, eff_alloc, asec, ansec, msec, mnsec, csec, cnsec)
+    let (bsec, bnsec): (i64, i64) = std.sys.win_filetime_to_timespec(btime_lo, btime_hi)
+    std.sys.win_pack_cstat(
+        mut st, identity, mode, nlink, size, eff_alloc,
+        asec, ansec, msec, mnsec, csec, cnsec, bsec, bnsec,
+    )
 }
 
 /// Fills `st` from `BY_HANDLE_FILE_INFORMATION` + verified `reparse_tag` + NTFS `alloc_bytes` +
@@ -242,6 +254,7 @@ priv fn win_fill_cstat_fields(
 /// reflects `FILE_BASIC_INFO.ChangeTime` — advancing on every data write, rename, attribute
 /// update, and `SetFileTime` mtime restoration (POSIX `st_ctime` semantics). When `.None` (e.g.
 /// FAT32/exFAT where `ChangeTime` is `0` or unsupported), falls back to `ftCreationTime`.
+/// `birth_at` always carries `ftCreationTime`.
 pub fn std.sys.win_fill_cstat_from_info(
     mut st: std.sys.CStat,
     info: std.sys.WinByHandleFileInfo,
@@ -259,7 +272,8 @@ pub fn std.sys.win_fill_cstat_from_info(
     win_fill_cstat_fields(
         mut st, identity, info.attrs, reparse_tag,
         info.size_hi, info.size_lo, alloc_bytes, info.nlink.to_u64(),
-        info.access_lo, info.access_hi, info.write_lo, info.write_hi, clo, chi,
+        info.access_lo, info.access_hi, info.write_lo, info.write_hi,
+        clo, chi, info.creation_lo, info.creation_hi,
     )
 }
 
@@ -269,7 +283,8 @@ pub fn std.sys.win_fill_cstat_from_attrs(mut st: std.sys.CStat, data: std.sys.Wi
     win_fill_cstat_fields(
         mut st, .None, data.attrs, reparse_tag,
         data.size_hi, data.size_lo, 0, 0,
-        data.access_lo, data.access_hi, data.write_lo, data.write_hi, data.creation_lo, data.creation_hi,
+        data.access_lo, data.access_hi, data.write_lo, data.write_hi,
+        data.creation_lo, data.creation_hi, data.creation_lo, data.creation_hi,
     )
 }
 
@@ -279,7 +294,8 @@ pub fn std.sys.win_fill_cstat_from_find(mut st: std.sys.CStat, data: std.sys.Win
     win_fill_cstat_fields(
         mut st, .None, data.attrs, reparse_tag,
         data.size_hi, data.size_lo, 0, 0,
-        data.access_lo, data.access_hi, data.write_lo, data.write_hi, data.creation_lo, data.creation_hi,
+        data.access_lo, data.access_hi, data.write_lo, data.write_hi,
+        data.creation_lo, data.creation_hi, data.creation_lo, data.creation_hi,
     )
 }
 

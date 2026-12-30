@@ -1181,10 +1181,10 @@ test "stat_meta saturates extreme pre-1677 and post-2262 timestamps without over
 }
 
 test "stat_birth answers None where birth_at is None, never words 10..11" {
-    // Only macOS's struct stat states st_birthtimespec (word 10); Linux, Windows, and WASM keep
-    // birth_at None, even though Windows shares Darwin's other timestamp offsets.
+    // macOS (`st_birthtimespec`) and Windows (`ftCreationTime`) state birth time at word 10;
+    // Linux and WASM keep birth_at None.
     let host: std.sys.StatLayout = std.sys.stat_layout()
-    assert (host.birth_at is Option.Some) == std.os.macos()
+    assert (host.birth_at is Option.Some) == (std.os.macos() || std.os.windows())
 
     // Pin the reader itself, on every host: a layout that states no birth time answers None and
     // does not read words 10..11 as a real (0, 0).
@@ -1825,6 +1825,10 @@ test "win_ntstatus_to_errno, FILETIME conversion, name-surrogate mode/CStat pack
     assert info_mt.sec == 1i64 && info_mt.nsec == 234_567_800i64
     assert info_ct.sec == 3_000i64 && info_ct.nsec == 333_333_300i64
     assert std.sys.stat_meta(st).changed.ns == 3_000_333_333_300i64
+    if std.sys.stat_birth(st) is .Some(info_bt) {
+        assert info_bt.sec == 1_000i64 && info_bt.nsec == 111_111_100i64
+        assert info_bt.sec != info_ct.sec
+    }
     assert info_ct.sec != fallback_ct.sec && info_at.sec != info_mt.sec && info_mt.sec != info_ct.sec && info_at.sec != info_ct.sec
 
     let attr_data: std.sys.WinFileAttrData = std.sys.WinFileAttrData {

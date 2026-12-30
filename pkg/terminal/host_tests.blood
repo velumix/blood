@@ -57,6 +57,10 @@ test "run_options resolves BLOOD_TERM_CLOCK at the shell edge" {
 }
 
 test "host read_from caps infinite wait to pending lone Esc and preserves split CSI on a real pipe" {
+    match std.os.target() {
+        .Windows | .Wasm => { return },
+        .Linux | .MacOs => {},
+    }
     let ok: bool = provide { HostSys, std.os.Libc, std.os.ExitCleanup, std.sys.ProcSys } {
         let fds: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
         let made: bool = try { let _ = std.sys.ProcSys.pipe(mut fds)?; true } catch { std.os.Errno { .. } => false }

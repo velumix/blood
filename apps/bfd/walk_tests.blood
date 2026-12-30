@@ -1904,32 +1904,38 @@ test "-t names every fd 10.5.2 type and filters by the entry's real kind" {
         std.sys.Fs.write(std.path.join(root, "adir/inside.txt"), bytes("x"))?
         std.sys.Fs.write(std.path.join(root, "plain.txt"), bytes("x"))?
         std.sys.Fs.write(std.path.join(root, "empty.txt"), [])?
-        std.sys.Fs.write(std.path.join(root, "run.sh"), bytes("#!/bin/sh\n"))?
+        let run_name: str = if std.os.target() is .Windows { "run.bat" } else { "run.sh" }
+        std.sys.Fs.write(std.path.join(root, run_name), bytes("#!/bin/sh\n"))?
         std.sys.Fs.write(std.path.join(root, "plain.sh"), bytes("#!/bin/sh\n"))?
-        let run_fd: std.os.Fd = std.os.open(std.path.join(root, "run.sh"), std.os.O_RDONLY, 0u32)?
-        defer std.os.close_quiet(move run_fd)
-        std.os.fchmod(run_fd.borrow().raw_fd(), 493u32)?
+        if !(std.os.target() is .Windows) {
+            let run_fd: std.os.Fd = std.os.open(std.path.join(root, run_name), std.os.O_RDONLY, 0u32)?
+            defer std.os.close_quiet(move run_fd)
+            std.os.fchmod(run_fd.borrow().raw_fd(), 493u32)?
+        }
         // The long spelling selects exactly what the short one does.
         let short: Vec<str> = search(mut ["-t", "f"], "", root.clone())?
         assert same(search(mut ["-t", "file"], "", root.clone())?, short)
         assert same(search(mut ["-t", "directory"], "", root.clone())?, ["adir/"])
         assert same(search(mut ["-t", "dir"], "", root.clone())?, ["adir/"])
         assert same(search(mut ["-t", "empty"], "", root.clone())?, ["empty.txt"])
-        assert same(search(mut ["-t", "executable"], "", root.clone())?, ["run.sh"])
+        assert same(search(mut ["-t", "executable"], "", root.clone())?, [run_name])
         // A FIFO is an `Other` dirent: only its `st_mode` can name it.
-        if !std.os.windows() {
-            let fifo: str = std.path.join(root, "afifo")
-            let made: bool = provide { SpecialFileSys, std.mem.Arena } {
-                let path = std.ffi.CStr.from_str(fifo)?
-                try {
-                    let _: i32 = SpecialFileSys.mkfifo(path, 384u32)?
-                    true
-                } catch { std.os.Errno { .. } => false }
-            }
-            if made {
-                assert same(search(mut ["-t", "pipe"], "", root.clone())?, ["afifo"])
-                assert same(search(mut ["-t", "p"], "", root.clone())?, ["afifo"])
-            }
+        match std.os.target() {
+            .Linux | .MacOs => {
+                let fifo: str = std.path.join(root, "afifo")
+                let made: bool = provide { SpecialFileSys, std.mem.Arena } {
+                    let path = std.ffi.CStr.from_str(fifo)?
+                    try {
+                        let _: i32 = SpecialFileSys.mkfifo(path, 384u32)?
+                        true
+                    } catch { std.os.Errno { .. } => false }
+                }
+                if made {
+                    assert same(search(mut ["-t", "pipe"], "", root.clone())?, ["afifo"])
+                    assert same(search(mut ["-t", "p"], "", root.clone())?, ["afifo"])
+                }
+            },
+            .Windows | .Wasm => {},
         }
         // A socket node is `S_IFSOCK`; unprivileged `mknod` refuses it on Darwin.
         if std.os.linux() {

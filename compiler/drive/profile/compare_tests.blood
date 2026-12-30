@@ -59,13 +59,15 @@ priv fn pc_empty_report() -> ProfileReport {
 }
 
 test "profile_compare: argv splitter, --allow-exit parser, and CLI flag validation" {
-    let Result.Ok(v1) = profile_split_argv("./old --flag 'a b' \"c\\\"d\" e\\ f") else { assert false; return }
+    let Result.Ok(v1) = profile_split_argv_in(.Posix, "./old --flag 'a b' \"c\\\"d\" e\\ f") else { assert false; return }
     assert v1 == ["./old", "--flag", "a b", "c\"d", "e f"]
+    let Result.Ok(vw) = profile_split_argv_in(.Windows, "C:\\Windows\\System32\\whoami.exe --flag \"C:\\Program Files\\tool.exe\" \"c\\\"d\" .\\bin\\old.exe") else { assert false; return }
+    assert vw == ["C:\\Windows\\System32\\whoami.exe", "--flag", "C:\\Program Files\\tool.exe", "c\"d", ".\\bin\\old.exe"]
     let Result.Err(e_empty) = profile_split_argv("   ") else { assert false; return }
     assert e_empty.contains("--against") && !e_empty.contains("--vs")
     let Result.Err(e_quote) = profile_split_argv("./old 'unterminated") else { assert false; return }
     assert e_quote.contains("--against")
-    let Result.Err(e_bs) = profile_split_argv("./old \\") else { assert false; return }
+    let Result.Err(e_bs) = profile_split_argv_in(.Posix, "./old \\") else { assert false; return }
     assert e_bs.contains("--against")
 
     let Result.Ok(ae) = profile_parse_allow_exit("0, 1, 0, 255") else { assert false; return }

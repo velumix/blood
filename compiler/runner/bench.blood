@@ -605,7 +605,11 @@ priv struct BenchVerdictEnvelope {
 
 /// Resolve `--save` / `--compare`: bare `<NAME>` maps to `.blood/bench/<NAME>.jsonl`.
 pub fn bench_resolve_baseline_path(raw: str) -> str {
-    if raw.contains("/") || raw.ends_with(".jsonl") || raw.ends_with(".json") { raw.clone() } else { ".blood/bench/$raw.jsonl" }
+    if raw.contains("/") || raw.contains("\\") || std.path.is_abs_in(.Windows, raw) || raw.ends_with(".jsonl") || raw.ends_with(".json") {
+        raw.clone()
+    } else {
+        ".blood/bench/$raw.jsonl"
+    }
 }
 
 priv fn bench_split_ws(line: str) -> Vec<str> {

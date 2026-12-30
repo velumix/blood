@@ -424,6 +424,13 @@ test "Windows prefix parsing, absoluteness, roots, join, and readers handle driv
     assert std.path.is_abs_in(w, "\\\\server\\share") && std.path.is_abs_in(w, "//server/share/a")
     assert std.path.is_abs_in(w, "\\\\?\\C:\\a") && std.path.is_abs_in(w, "\\\\?\\UNC\\s\\sh") && std.path.is_abs_in(w, "\\\\.\\COM1")
     assert std.path.is_abs_in(w, "\\a") && std.path.is_abs_in(w, "/a") && !std.path.is_abs_in(w, "a\\b") && !std.path.is_abs_in(w, "")
+    // Incomplete UNC, verbatim, and device prefixes are not absolute.
+    assert !std.path.is_abs_in(w, "\\\\") && !std.path.is_abs_in(w, "//")
+    assert !std.path.is_abs_in(w, "\\\\server") && !std.path.is_abs_in(w, "\\\\server\\")
+    assert !std.path.is_abs_in(w, "\\\\?\\") && !std.path.is_abs_in(w, "\\\\?\\C:")
+    assert !std.path.is_abs_in(w, "\\\\?\\UNC") && !std.path.is_abs_in(w, "\\\\?\\UNC\\server")
+    assert !std.path.is_abs_in(w, "\\\\.\\") && !std.path.is_abs_in(w, "\\\\.\\UNC") && !std.path.is_abs_in(w, "\\\\.\\UNC\\server")
+    assert std.path.is_abs_in(w, "\\\\.\\UNC\\server\\share") && std.path.is_abs_in(w, "\\\\?\\Volume{abc}")
     // POSIX treats backslashes and drive letters as ordinary filename characters.
     assert !std.path.is_abs_in(px, "C:\\a") && !std.path.is_abs_in(px, "\\\\server\\share") && !std.path.is_abs_in(px, "\\a")
 

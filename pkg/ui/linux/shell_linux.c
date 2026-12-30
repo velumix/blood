@@ -610,6 +610,7 @@ static int32_t named_key_code(xkb_keysym_t sym) {
         case XKB_KEY_End: case XKB_KEY_KP_End: return 0xF72B;
         case XKB_KEY_Page_Up: case XKB_KEY_KP_Page_Up: return 0xF72C;
         case XKB_KEY_Page_Down: case XKB_KEY_KP_Page_Down: return 0xF72D;
+        case XKB_KEY_Print: case XKB_KEY_Sys_Req: return UI_KEY_PRINT_SCREEN;
         default: return 0;
     }
 }

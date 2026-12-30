@@ -119,6 +119,7 @@ pub const HOST_KEY_HOME: i32 = 63273
 pub const HOST_KEY_END: i32 = 63275
 pub const HOST_KEY_PAGE_UP: i32 = 63276
 pub const HOST_KEY_PAGE_DOWN: i32 = 63277
+pub const HOST_KEY_PRINT_SCREEN: i32 = 63278
 
 /// Reconstructs the 64-bit `ui.Id` packed into `EV_A11Y_ACTION`'s `(a, b)` low/high 32-bit halves.
 @budget(max_heap_allocs: 0)
@@ -1408,8 +1409,8 @@ namespace ui.engine
 
 /// The key a host names by `code`: Tab 9, Enter 13, Escape 27, Backspace 127, Space 32, the
 /// arrow keys 0xF700..0xF703, function keys 0xF704..0xF70F (F1..F12), and navigation/editing keys
-/// 0xF727..0xF72D (Insert, Delete, Home, End, PageUp, PageDown — macOS, Linux, and Windows share the same
-/// wire codes), and any other code the character itself.
+/// 0xF727..0xF72E (Insert, Delete, Home, End, PageUp, PageDown, PrintScreen — macOS, Linux, and
+/// Windows share the same wire codes), and any other code the character itself.
 pub fn mac_key(code: i32) -> ui.KeyIn {
     if code >= HOST_KEY_F1 && code <= HOST_KEY_F12 {
         return ui.KeyIn.F { n: (code - HOST_KEY_F1 + 1).to_u8() }
@@ -1423,6 +1424,7 @@ pub fn mac_key(code: i32) -> ui.KeyIn {
         63272 => ui.KeyIn.Delete, 63273 => ui.KeyIn.Home,
         63275 => ui.KeyIn.End, 63276 => ui.KeyIn.PageUp,
         63277 => ui.KeyIn.PageDown,
+        63278 => ui.KeyIn.PrintScreen,
         _ => ui.KeyIn.Char { ch: code.to_u32() }
     }
 }

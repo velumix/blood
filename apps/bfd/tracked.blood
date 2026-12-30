@@ -70,20 +70,27 @@ priv fn tracked_refusal(e: git.index.Error) -> str {
     }
 }
 
+/// Appends a Git index path `rel` (`/`-separated) to `out`, mapping `/` to the host separator on
+/// Windows so printed records, probes, and `-p` patterns all read one shape.
+priv fn tracked_push_rel(mut out: std.bytes.Bytes, rel: [u8], flavor: std.path.PathFlavor) {
+    if flavor is std.path.PathFlavor.Windows {
+        let sep: u8 = sep_byte_in(flavor)
+        for i in 0..rel.len {
+            let b: u8 = rel[i]
+            out.push_byte(if b == '/' { sep } else { b })
+        }
+    } else {
+        out.push_bytes(rel)
+    }
+}
+
 /// The worktree path of `rel` under `base`: the root with its separator, then the index's own
 /// path, whose separators are `/` and become the host's on Windows (so a printed path, a probe
 /// and a `-p` pattern all read one shape).
 priv fn tracked_join(mut out: std.bytes.Bytes, base: [u8], rel: [u8], flavor: std.path.PathFlavor) {
     out.clear()
     out.push_bytes(base)
-    if flavor is std.path.PathFlavor.Windows {
-        for i in 0..rel.len {
-            let b: u8 = rel[i]
-            out.push_byte(if b == '/' { sep_byte_in(flavor) } else { b })
-        }
-    } else {
-        out.push_bytes(rel)
-    }
+    tracked_push_rel(mut out, rel, flavor)
 }
 
 /// Whether `-E` shuts out the tracked path `rel`: every ancestor directory segment is offered to
@@ -171,12 +178,12 @@ priv fn tracked_list(
             let (_base_sep, shown): (std.bytes.Bytes, std.bytes.Bytes) = shown_prefix_for(
                 opts, root_raw.view_of(), "", keeps_cwd_prefix(opts),
             )
-            let printed: std.bytes.Bytes = std.bytes.Bytes.with_capacity(shown.len() + rel.len)
+            let printed: std.bytes.Bytes = std.bytes.Bytes.with_capacity(shown.len() + rel.len + 2u64)
             if shown.len() == 0 && rel.len() > 0 && rel[0] == '-' {
                 printed.push_str("./")
             }
             printed.push_bytes(shown.view_of())
-            printed.push_bytes(rel)
+            tracked_push_rel(mut printed, rel, flavor)
             owned = printed
             body = owned.view_of()
         } else if !(keeps_cwd_prefix(opts) || !has_dotslash(joined)) {

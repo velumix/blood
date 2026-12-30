@@ -223,6 +223,41 @@ test "Gauge and FloatGauge support negative values and IEEE specials" {
     assert fg.get().is_nan()
 }
 
+test "FloatGauge and FloatGaugeVec sub preserves IEEE-754 signed zero" {
+    let neg_zero = -0.0
+    let pos_zero = 0.0
+    let fg = FloatGauge.new()
+    defer fg.close()
+
+    fg.set(neg_zero)
+    fg.sub(pos_zero)
+    assert fg.get().to_bits() == (neg_zero - pos_zero).to_bits()
+
+    fg.set(neg_zero)
+    fg.sub(neg_zero)
+    assert fg.get().to_bits() == (neg_zero - neg_zero).to_bits()
+
+    fg.set(pos_zero)
+    fg.sub(pos_zero)
+    assert fg.get().to_bits() == (pos_zero - pos_zero).to_bits()
+
+    fg.set(pos_zero)
+    fg.sub(neg_zero)
+    assert fg.get().to_bits() == (pos_zero - neg_zero).to_bits()
+
+    let fgv = FloatGaugeVec.new(["k"])?
+    defer fgv.close()
+    fgv.set(["a"], neg_zero)?
+    fgv.sub(["a"], pos_zero)?
+    let assert .Some(v1) = fgv.get(["a"])?
+    assert v1.to_bits() == (neg_zero - pos_zero).to_bits()
+
+    fgv.set(["a"], neg_zero)?
+    fgv.sub(["a"], neg_zero)?
+    let assert .Some(v2) = fgv.get(["a"])?
+    assert v2.to_bits() == (neg_zero - neg_zero).to_bits()
+}
+
 // ---------------------------------------------------------------------------
 // Histogram Semantics (boundaries, empty, negative, >32 binary search, specials)
 // ---------------------------------------------------------------------------

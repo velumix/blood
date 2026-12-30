@@ -110,7 +110,7 @@ test "Windows WAL writers keep the main lock, pin an idle index, and refuse inva
         }
         {
             let db = Database.open_writer("$dir/db", dir)?
-            defer Database.close(move db)
+            defer close_database_with(move db, .Keep)
             assert db.session.pager.lease.access is .Exclusive && db.session.pager.lease.guard is .IdleLocked
             assert sample_published(mut db.session.pager)? is .None
             assert wr_text(mut db, "PRAGMA locking_mode=EXCLUSIVE", "exclusive")?
@@ -121,8 +121,8 @@ test "Windows WAL writers keep the main lock, pin an idle index, and refuse inva
             let _ = db.exec("INSERT INTO t VALUES(5)")?
         }
         assert ww_index_idle("$dir/db-shm")?
-        // The pre-existing -shm stays on disk after close, so reader-opened scripts
-        // stay refused until an exclusive writer retires WAL mode.
+        // Closing with `.Keep` leaves the invalidated pre-existing `-shm` on disk, so reader-opened
+        // scripts stay refused until an exclusive writer closes normally or retires WAL mode.
         assert ss_t_fails(dir, "SELECT sum(x) FROM t")? is .Busy;
         {
             let db = Database.open_writer("$dir/db", dir)?
@@ -143,7 +143,7 @@ test "Windows WAL statements use held files but commits and checkpoints reject r
         let path = "$dir/db"
         {
             let db = Database.open_writer(path, dir)?
-            defer Database.close(move db)
+            defer close_database_with(move db, .Keep)
             let _ = db.exec("PRAGMA journal_mode=WAL; CREATE TABLE t(x); INSERT INTO t VALUES(1); BEGIN IMMEDIATE")?
             std.sys.Fs.rename(path, "$dir/old")?
             std.sys.Fs.write(path, [])?

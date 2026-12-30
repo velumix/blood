@@ -137,8 +137,31 @@ pub fn bidi_class(cp: u32) -> u8 {
     }
     if cp >= 0xFE70u32 && cp <= 0xFEFEu32 { return BIDI_AL }
     if cp == 0xFEFFu32 { return BIDI_BN }
-    // Variation Selectors and Combining Half Marks (before the 0xFE10..=0xFE6F ON range below).
+    // Variation Selectors and Combining Half Marks (before the 0xFE10..=0xFE4F ON range below).
     if (cp >= 0xFE00u32 && cp <= 0xFE0Fu32) || (cp >= 0xFE20u32 && cp <= 0xFE2Fu32) { return BIDI_NSM }
+    // Small Form Variants (`U+FE50..=U+FE6F`): numeric signs, separators, and terminators.
+    if cp >= 0xFE50u32 && cp <= 0xFE6Fu32 {
+        if cp == 0xFE62u32 || cp == 0xFE63u32 { return BIDI_ES }
+        if cp == 0xFE5Fu32 || cp == 0xFE69u32 || cp == 0xFE6Au32 { return BIDI_ET }
+        if cp == 0xFE50u32 || cp == 0xFE52u32 || cp == 0xFE55u32 { return BIDI_CS }
+        return BIDI_ON
+    }
+    // Halfwidth and Fullwidth Forms (`U+FF01..=U+FFEE`): numeric signs, separators, digits, currency.
+    if cp >= 0xFF01u32 && cp <= 0xFFEEu32 {
+        if cp >= 0xFF10u32 && cp <= 0xFF19u32 { return BIDI_EN }
+        if cp == 0xFF0Bu32 || cp == 0xFF0Du32 { return BIDI_ES }
+        if (cp >= 0xFF03u32 && cp <= 0xFF05u32)
+            || cp == 0xFFE0u32 || cp == 0xFFE1u32 || cp == 0xFFE5u32 || cp == 0xFFE6u32 {
+            return BIDI_ET
+        }
+        if cp == 0xFF0Cu32 || cp == 0xFF0Eu32 || cp == 0xFF0Fu32 || cp == 0xFF1Au32 { return BIDI_CS }
+        if cp <= 0xFF0Fu32 || (cp >= 0xFF1Bu32 && cp <= 0xFF20u32)
+            || (cp >= 0xFF3Bu32 && cp <= 0xFF40u32) || (cp >= 0xFF5Bu32 && cp <= 0xFF65u32)
+            || (cp >= 0xFFE2u32 && cp <= 0xFFE4u32) || (cp >= 0xFFE8u32 && cp <= 0xFFEEu32) {
+            return BIDI_ON
+        }
+        return BIDI_L
+    }
     // Supplementary right-to-left scripts.
     if (cp >= 0x10800u32 && cp <= 0x10FFFu32) || (cp >= 0x1E800u32 && cp <= 0x1EFFFu32) {
         if cp >= 0x1EE00u32 && cp <= 0x1EEFFu32 { return BIDI_AL }
@@ -146,9 +169,8 @@ pub fn bidi_class(cp: u32) -> u8 {
     }
     // Common neutral punctuation, symbols and emoji.
     if (cp >= 0x2100u32 && cp <= 0x2BFFu32) || (cp >= 0x3001u32 && cp <= 0x303Fu32)
-        || (cp >= 0xFE10u32 && cp <= 0xFE6Fu32) || (cp >= 0xFF01u32 && cp <= 0xFF0Fu32)
-        || (cp >= 0xFF1Au32 && cp <= 0xFF20u32) || (cp >= 0xFF3Bu32 && cp <= 0xFF40u32)
-        || (cp >= 0xFF5Bu32 && cp <= 0xFF65u32) || cp == 0xFFFDu32 || (cp >= 0x1F000u32 && cp <= 0x1FAFFu32) {
+        || (cp >= 0xFE10u32 && cp <= 0xFE4Fu32) || cp == 0xFFFDu32
+        || (cp >= 0x1F000u32 && cp <= 0x1FAFFu32) {
         return BIDI_ON
     }
     // Tags and adjacent reserved default-ignorable scalars (U+E0000..=U+E00FF) are `BN`.

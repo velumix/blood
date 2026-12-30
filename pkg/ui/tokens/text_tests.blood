@@ -1406,6 +1406,32 @@ test "bidi classification, packing, and cluster reduction perform zero heap allo
     exercise_bidi_class_zero_alloc()
 }
 
+test "bidi_class classifies fullwidth and small-form numeric signs, separators, digits, and currency" {
+    let cases: [(u32, u8); 28] = [
+        // Fullwidth European separators, terminators, common separators, digits, letters, and neutrals.
+        (0xFF0Bu32, BIDI_ES), (0xFF0Du32, BIDI_ES),
+        (0xFF03u32, BIDI_ET), (0xFF04u32, BIDI_ET), (0xFF05u32, BIDI_ET),
+        (0xFF0Cu32, BIDI_CS), (0xFF0Eu32, BIDI_CS), (0xFF0Fu32, BIDI_CS), (0xFF1Au32, BIDI_CS),
+        (0xFF10u32, BIDI_EN), (0xFF19u32, BIDI_EN),
+        (0xFF21u32, BIDI_L), (0xFF41u32, BIDI_L), (0xFF66u32, BIDI_L),
+        (0xFF01u32, BIDI_ON), (0xFF1Bu32, BIDI_ON), (0xFF3Bu32, BIDI_ON), (0xFF5Bu32, BIDI_ON),
+        // Fullwidth/halfwidth currency and symbols (`U+FFE0..=U+FFEE`).
+        (0xFFE0u32, BIDI_ET), (0xFFE1u32, BIDI_ET), (0xFFE5u32, BIDI_ET), (0xFFE6u32, BIDI_ET),
+        (0xFFE2u32, BIDI_ON), (0xFFE9u32, BIDI_ON),
+        // Small Form Variants (`U+FE50..=U+FE6F`).
+        (0xFE62u32, BIDI_ES), (0xFE63u32, BIDI_ES),
+        (0xFE5Fu32, BIDI_ET), (0xFE50u32, BIDI_CS),
+    ]
+    for (cp, expected) in cases {
+        assert bidi_class(cp) == expected
+    }
+    assert bidi_class(0xFE52u32) == BIDI_CS
+    assert bidi_class(0xFE55u32) == BIDI_CS
+    assert bidi_class(0xFE69u32) == BIDI_ET
+    assert bidi_class(0xFE6Au32) == BIDI_ET
+    assert bidi_class(0xFE59u32) == BIDI_ON
+}
+
 @budget(max_heap_allocs: 0)
 priv fn exercise_bidi_reorder_zero_alloc(
     mut levels: Vec<u8>,

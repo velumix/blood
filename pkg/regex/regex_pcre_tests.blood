@@ -1665,6 +1665,23 @@ test "PCRE literal break detection follows octal escapes and class ranges" {
     assert pcre_literal_nl_at("\\0012") is .None
 }
 
+test "PCRE literal break detection follows zero-, one-, and two-digit unbraced hex escapes" {
+    assert pcre_literal_nl_at("a\\x0A") == .Some(1)
+    assert pcre_literal_nl_at("a\\xA") == .Some(1)
+    assert pcre_literal_nl_at("a\\xa") == .Some(1)
+    assert pcre_literal_nl_at("a\\xAg") == .Some(1)
+    assert pcre_literal_cr_at("a\\x0D") == .Some(1)
+    assert pcre_literal_cr_at("a\\xD") == .Some(1)
+    assert pcre_literal_cr_at("a\\xdz") == .Some(1)
+    assert pcre_literal_nl_at("[\\x9-\\xb]") == .Some(4)
+    assert pcre_literal_cr_at("[\\xb-\\xf]") == .Some(4)
+    assert pcre_literal_nl_at("[\\x-\\xf]") == .Some(3)
+    assert pcre_literal_cr_at("[\\x-\\xf]") == .Some(3)
+    assert pcre_literal_nl_at("[^\\xA]") is .None
+    assert pcre_literal_nl_at("\\x00A") is .None
+    assert pcre_literal_nl_at("\\x\\n") == .Some(2)
+}
+
 test "PCRE (?-u) is raw-byte mode: \\xNN, octal, dot, ranges and negated classes step one byte" {
     let ff: [u8] = b"\xff"
     let y_diaeresis: [u8] = b"\xc3\xbf"

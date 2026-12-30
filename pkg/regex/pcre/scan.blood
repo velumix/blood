@@ -100,11 +100,15 @@ priv fn pcre_escape_scalar(pat: str, bs: u64, in_class: bool, captures: u64) -> 
             }
             return (bs + 2, Option.None)
         }
-        let n: u64 = if e == 'x' { 2 } else if e == 'u' { 4 } else { 8 }
-        if pcre_hex_run(pat, bs + 2, n) is .Some(v) {
-            return (bs + 2 + n, Option.Some(v))
+        if e == 'x' {
+            let (nxt, v) = pcre_short_hex(pat, bs + 2)
+            return (nxt, .Some(v))
         }
-        return (bs + 2, Option.None)
+        let n: u64 = if e == 'u' { 4 } else { 8 }
+        if pcre_hex_run(pat, bs + 2, n) is .Some(v) {
+            return (bs + 2 + n, .Some(v))
+        }
+        return (bs + 2, .None)
     }
     if e == 'p' || e == 'P' {
         if bs + 2 < pat.len && pat.byte(bs + 2) == '{' {
@@ -136,7 +140,19 @@ priv fn pcre_braced_hex(pat: str, brace_at: u64) -> Option<(u64, u32)> {
     .Some((k + 1, v))
 }
 
-/// The scalar of a fixed-width hex escape (`\x41`, `\u005c`, `\U0000005c`).
+/// Up to two unbraced hex digits after PCRE2 `\x` (zero digits yields `0x00`).
+priv fn pcre_short_hex(pat: str, start: u64) -> (u64, u32) {
+    let at = start
+    let v: u32 = 0u32
+    while at < pat.len() && at - start < 2 {
+        let .Some(hv) = std.enc.hex_nibble(pat.byte(at)) else { break }
+        v = (v << 4u32) | hv.to_u32()
+        at += 1
+    }
+    (at, v)
+}
+
+/// The scalar of a fixed-width hex escape (`\u005c`, `\U0000005c`).
 priv fn pcre_hex_run(pat: str, start: u64, count: u64) -> Option<u32> {
     if start + count > pat.len { return .None }
     let v: u32 = 0u32

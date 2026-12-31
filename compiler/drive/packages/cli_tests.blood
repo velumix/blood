@@ -4258,8 +4258,22 @@ test "pkg_official_repo_url precedence: BLOOD_PKG_OFFICIAL_REPO > BLOOD_TOOLCHAI
         blood.drive_core.host_setenv("BLOOD_TOOLCHAIN_REPO", "example-org/blood-mirror.git")
         assert pkg_official_repo_url() == "https://github.com/example-org/blood-mirror.git"
 
+        blood.drive_core.host_setenv("BLOOD_TOOLCHAIN_REPO", "C:\\work\\blood-mirror")
+        assert pkg_official_repo_url() == "C:\\work\\blood-mirror"
+
+        blood.drive_core.host_setenv("BLOOD_TOOLCHAIN_REPO", "\\\\srv\\share\\blood")
+        assert pkg_official_repo_url() == "\\\\srv\\share\\blood"
+
         blood.drive_core.host_setenv("BLOOD_PKG_OFFICIAL_REPO", "file:///tmp/custom-blood.git")
         assert pkg_official_repo_url() == "file:///tmp/custom-blood.git"
+
+        // Windows local path spellings for `blood pkg add`.
+        assert pkg_cli_is_local_path("..\\lib")
+        assert pkg_cli_is_local_path(".\\..\\lib")
+        assert pkg_cli_is_local_path("C:\\work\\ws\\lib")
+        assert pkg_cli_is_local_path("\\\\srv\\share\\lib")
+        assert !pkg_cli_is_local_path("http")
+        assert !pkg_cli_is_local_path("github:owner/repo")
     }
 }
 

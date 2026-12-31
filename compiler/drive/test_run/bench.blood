@@ -67,12 +67,13 @@ priv fn bench_k2_classify_target(
         }
     }
     let explicit_dir = raw == "." || raw.ends_with("/") || raw.ends_with("\\")
-    if explicit_dir || !raw.contains(":") {
+    let is_path = explicit_dir || std.path.is_abs_in(.Windows, raw) || raw.contains("/") || raw.contains("\\")
+    if is_path || !raw.contains(":") {
         let dir = cli_path_key(qv2_rel_key(root, raw))
         if bench_dir_has_file(observed, dir) {
             return .Dir(dir)
         }
-        if explicit_dir || raw.contains("/") {
+        if is_path {
             return .Missing(raw.clone())
         }
     }

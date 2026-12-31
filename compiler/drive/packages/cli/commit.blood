@@ -267,7 +267,10 @@ priv fn pkg_cli_has_git_scheme(s: str) -> bool {
 }
 
 priv fn pkg_cli_is_local_path(s: str) -> bool {
-    s == "." || s == ".." || s.starts_with("./") || s.starts_with("../") || s.starts_with("/")
+    s == "." || s == ".."
+        || s.starts_with("./") || s.starts_with("../") || s.starts_with("/")
+        || s.starts_with(".\\") || s.starts_with("..\\")
+        || std.path.is_abs_in(.Windows, s)
 }
 
 @derive(Copy)

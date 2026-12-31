@@ -202,7 +202,7 @@ pub fn pkg_official_repo_url() -> str needs { std.os.Libc } {
         return raw
     }
     if provide { std.sys.SystemEnv } { std.sys.Env.var_non_empty("BLOOD_TOOLCHAIN_REPO") } is Option.Some(repo) {
-        if repo.contains("://") || repo.starts_with("/") { return repo }
+        if repo.contains("://") || repo.starts_with("/") || std.path.is_abs_in(.Windows, repo) { return repo }
         if repo.ends_with(".git") { return "https://github.com/$repo" }
         return "https://github.com/${repo}.git"
     }

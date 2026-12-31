@@ -13,9 +13,11 @@ pub const PROFILE_MAX_WARMUP: u64 = 100_000u64
 /// Hint printed when `--compare` lands in `NOISE`.
 pub const PROFILE_NOISE_HINT: str = "pass --against ./old-bin for live ABBA pairing"
 
-/// Splits an `--against` command line into argv tokens without invoking a shell
-/// (supports `'...'`, `"..."`, and `\` escapes). Rejects embedded NUL bytes and empty `argv[0]`.
-pub fn profile_split_argv(raw: str) -> Result<Vec<str>, str> {
+/// Splits an `--against` command line into argv tokens without invoking a shell under `flavor`
+/// (supports `'...'` and `"..."`; outside quotes `\` escapes the next byte on POSIX and stays a
+/// literal path separator on Windows). Rejects embedded NUL bytes and empty `argv[0]`.
+pub fn profile_split_argv_in(flavor: std.path.PathFlavor, raw: str) -> Result<Vec<str>, str> {
+    let win = flavor is .Windows
     let out: Vec<str> = []
     let cur = std.bytes.Bytes.new()
     let in_tok = false
@@ -34,7 +36,7 @@ pub fn profile_split_argv(raw: str) -> Result<Vec<str>, str> {
             } else if b == '\'' || b == '"' {
                 q = b
                 in_tok = true
-            } else if b == '\\' {
+            } else if b == '\\' && !win {
                 if i + 1u64 >= raw.len() {
                     return .Err("trailing backslash in --against command")
                 }
@@ -54,7 +56,7 @@ pub fn profile_split_argv(raw: str) -> Result<Vec<str>, str> {
         } else if b == '\\' && i + 1u64 < raw.len() {
             let nx = raw.byte(i + 1u64)
             if nx == 0u8 { return .Err("NUL byte in --against command") }
-            if nx == '"' || nx == '\\' || nx == '$' || nx == '`' {
+            if nx == '"' || (!win && (nx == '\\' || nx == '$' || nx == '`')) {
                 i += 1u64
                 cur.push_byte(nx)
             } else {
@@ -74,6 +76,11 @@ pub fn profile_split_argv(raw: str) -> Result<Vec<str>, str> {
     } else {
         .Ok(out)
     }
+}
+
+/// Splits an `--against` command line into argv tokens under the host path flavor.
+pub fn profile_split_argv(raw: str) -> Result<Vec<str>, str> {
+    profile_split_argv_in(std.path.host_flavor(), raw)
 }
 
 /// Resolves rival arguments from `--against` tokens and trailing program arguments (`-- ARGS`).

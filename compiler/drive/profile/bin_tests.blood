@@ -410,6 +410,9 @@ test "bare --save and --compare tags resolve under workspace or package root" {
     assert bench_resolve_baseline_in("/ws/", "base") == "/ws/.blood/bench/base.jsonl"
     assert bench_resolve_baseline_in("/ws", "./foo.jsonl") == "./foo.jsonl"
     assert bench_resolve_baseline_in("/ws", "sub/foo") == "sub/foo"
+    assert bench_resolve_baseline_in("/ws", "sub\\foo") == "sub\\foo"
+    assert bench_resolve_baseline_in("/ws", "C:\\work\\perf\\base") == "C:\\work\\perf\\base"
+    assert bench_resolve_baseline_in("/ws", "\\\\srv\\share\\base") == "\\\\srv\\share\\base"
     assert bench_resolve_baseline_in("/ws", "prev.jsonl") == "prev.jsonl"
     assert bench_resolve_baseline_in("/ws", "/tmp/x.json") == "/tmp/x.json"
     // Windows verbatim/device roots rewrite internal `/` in bare-tag tails to `\`.
